@@ -497,31 +497,46 @@ body.display-modern .welcome{background:var(--grad);border-radius:18px}
 
 <div class="wrap">
 
-  <!-- ACCUEIL : choix des modes sur le côté, connexion à droite -->
-  <section id="v-home" class="hidden mode-shell">
-    <aside class="mode-sidebar">
-      <button class="entry-mode active" onclick="selectLoginMode('admin')"><span class="entry-icon">🔑</span><span>Mode<br>gérant</span></button>
-      <button class="entry-mode" onclick="selectLoginMode('assistant')"><span class="entry-icon">🧑‍💼</span><span>Mode<br>assistant</span></button>
-      <button class="entry-mode" onclick="go('client')"><span class="entry-icon">👤</span><span>Mode<br>client</span></button>
-    </aside>
-    <div class="mode-main">
-      <div class="mode-brand"><img id="logoBig" class="logo-big" alt="Logo 3D Nainbus"><div><h2>3D Nainbus</h2><p id="modeSubtitle">Espace gérant</p></div></div>
-      <div class="mode-login">
-        <div class="login-heading">
-          <span class="login-eyebrow">ACCÈS SÉCURISÉ</span>
-          <h3>Connexion à votre espace</h3>
-          <p>Renseignez vos identifiants pour accéder à votre tableau de bord.</p>
-        </div>
-        <label for="homeLgUser">Identifiant</label>
-        <input id="homeLgUser" placeholder="Votre identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" onkeydown="if(event.key==='Enter'){$('homeLgPass').focus()}">
-        <label for="homeLgPass">Mot de passe</label>
-        <input id="homeLgPass" type="password" placeholder="Mot de passe" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
-        <div class="msg err" id="homeLoginMsg"></div>
-        <button class="primary mode-submit" onclick="loginFromHome()">Se connecter</button>
-        <p class="mode-hint">Connexion réservée aux comptes autorisés.</p>
-        <p class="entry-note">Besoin d’aide ? Consultez l’espace client pour contacter le gérant.</p>
-      </div>
+  <!-- ACCUEIL : identité de marque puis trois accès clairement séparés -->
+  <section id="v-home" class="hidden home-screen">
+    <div class="home-brand">
+      <img id="logoBig" class="logo-big" alt="Logo 3D Nainbus">
+      <div class="home-brand-copy"><h1>3D Nainbus</h1><p>Votre espace de gestion et d’assistance</p></div>
     </div>
+
+    <div class="mode-cards" aria-label="Choix de votre espace">
+      <button type="button" class="mode-card" id="modeManager" onclick="selectLoginMode('admin')">
+        <span class="mode-card-icon" aria-hidden="true">▣</span>
+        <strong>Gérant</strong><small>Gestion complète</small>
+      </button>
+      <button type="button" class="mode-card" id="modeAssistant" onclick="selectLoginMode('assistant')">
+        <span class="mode-card-icon" aria-hidden="true">✉</span>
+        <strong>Assistance</strong><small>Demandes et suivi</small>
+      </button>
+      <button type="button" class="mode-card mode-card-client" id="modeClient" onclick="go('client')">
+        <span class="mode-card-icon" aria-hidden="true">♙</span>
+        <strong>Client</strong><small class="free-label">Gratuit</small>
+      </button>
+    </div>
+
+    <div class="mode-login hidden" id="homeLoginPanel">
+      <div class="login-heading">
+        <span class="login-eyebrow">ACCÈS SÉCURISÉ</span>
+        <h3 id="homeLoginTitle">Connexion à votre espace gérant</h3>
+        <p>Renseignez vos identifiants pour continuer.</p>
+      </div>
+      <form id="homeLoginForm" autocomplete="on">
+        <label for="homeLgUser">Identifiant</label>
+        <input id="homeLgUser" name="username" placeholder="Votre identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label for="homeLgPass">Mot de passe</label>
+        <input id="homeLgPass" name="password" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+        <div class="msg err" id="homeLoginMsg" role="alert"></div>
+        <button type="submit" class="primary mode-submit">Se connecter</button>
+      </form>
+      <button type="button" class="login-back" onclick="resetHomeLogin()">← Retour au choix des espaces</button>
+      <p class="mode-hint">Connexion réservée aux comptes autorisés.</p>
+    </div>
+    <p class="home-help">Besoin d’aide ? L’espace client est accessible gratuitement.</p>
   </section>
 
   <!-- ESPACE CLIENT (public) -->
@@ -1308,23 +1323,42 @@ let loginPw = null;
 function isLoggedIn(){ return sessionStorage.getItem("nb_admin") === "1" && (!ONLINE || !!sessionStorage.getItem("nb_token")); }
 function isADM(){ return isLoggedIn() && ["administrateur","leroy"].includes(String(sessionStorage.getItem("nb_username") || "").toLowerCase()); }
 function isAdmin(){ return isLoggedIn() && (isADM() || !ONLINE || sessionStorage.getItem("nb_role") !== "assistant"); }
-function isAssistant(){ return isLoggedIn() && !isADM() && ONLINE && sessionStorage.getItem("nb_role") === "assistant"; }
+function isAssistant(){ return isLoggedIn() && ((isADM() && sessionStorage.getItem("nb_adm_space") === "assistant") || (!isADM() && ONLINE && sessionStorage.getItem("nb_role") === "assistant")); }
 let selectedLoginMode = "admin";
 function selectLoginMode(mode){
   selectedLoginMode = mode === "assistant" ? "assistant" : "admin";
-  const title = $("loginTitle");
-  if(title) title.textContent = selectedLoginMode === "assistant" ? "Espace assistant" : "Espace gérant";
-  const subtitle = $("modeSubtitle"); if(subtitle) subtitle.textContent = selectedLoginMode === "assistant" ? "Espace assistant" : "Espace gérant";
-  document.querySelectorAll(".mode-sidebar .entry-mode").forEach((b,i)=>b.classList.toggle("active", i === (selectedLoginMode === "assistant" ? 1 : 0)));
-  const msg = $("loginMsg"); if(msg) msg.textContent = "";
-  const homeMsg = $("homeLoginMsg"); if(homeMsg) homeMsg.textContent = "";
+  const panel = $("homeLoginPanel");
+  const title = $("homeLoginTitle");
+  if(title) title.textContent = selectedLoginMode === "assistant" ? "Connexion à l’espace assistance" : "Connexion à l’espace gérant";
+  if(panel) panel.classList.remove("hidden");
+  $("modeManager").classList.toggle("selected", selectedLoginMode === "admin");
+  $("modeAssistant").classList.toggle("selected", selectedLoginMode === "assistant");
+  $("homeLoginMsg").textContent = "";
+  $("homeLgPass").value = "";
+  requestAnimationFrame(() => $("homeLgUser").focus());
+  panel.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
+function resetHomeLogin(){
+  const panel = $("homeLoginPanel");
+  if(panel) panel.classList.add("hidden");
+  $("modeManager").classList.remove("selected");
+  $("modeAssistant").classList.remove("selected");
+  $("homeLoginMsg").textContent = "";
+  $("homeLgUser").value = "";
+  $("homeLgPass").value = "";
+  selectedLoginMode = "admin";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
 function prepLogin(){
   loginPw = pwWidget($("loginPw"), login);
   $("lgUser").value = ""; $("loginMsg").textContent = "";
   if(!IS_TOUCH) setTimeout(() => $("lgUser").focus(), 40);
 }
 $("lgUser").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); loginPw && loginPw.focus(); } });
+$("homeLgUser").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); $("homeLgPass").focus(); } });
+$("homeLgPass").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); $("homeLoginForm").requestSubmit(); } });
+$("homeLoginForm").addEventListener("submit", e => { e.preventDefault(); loginFromHome(); });
 function loginFromHome(){
   const user = $("homeLgUser").value.trim();
   const pass = $("homeLgPass").value;
@@ -1353,7 +1387,7 @@ async function login(){
       }
     } else {
       const passOK = await localPwOk(enteredPass);
-      const userOK = u === "administrateur" && passOK;
+      const userOK = ["administrateur","leroy"].includes(u) && passOK;
       if(!userOK) throw Object.assign(new Error("x"), {status:401});
       sessionStorage.setItem("nb_admin", "1"); sessionStorage.setItem("nb_role", "admin"); sessionStorage.setItem("nb_username", u);
     }
@@ -1365,11 +1399,15 @@ async function login(){
   if(err){ m.textContent = err; if($("homeLoginMsg")) $("homeLoginMsg").textContent = err; loginPw.clear(); return; }
   initLogo();
   loadDisplayTheme();
-  if(String(sessionStorage.getItem("nb_username") || "").toLowerCase() === "administrateur") {
+  if(["administrateur","leroy"].includes(String(sessionStorage.getItem("nb_username") || "").toLowerCase())) {
     document.body.classList.add("adm-theme");
+    document.body.classList.remove("adm-assistant-space");
+    curTab = "dash";
+    go("admin");
+    // L'écran de connexion est masqué avant l'ouverture du choix d'espace.
     $("admSpaceChoice").classList.remove("hidden");
   } else {
-    document.body.classList.remove("adm-theme");
+    document.body.classList.remove("adm-theme","adm-assistant-space");
     go("admin");
   }
 }
@@ -1387,7 +1425,7 @@ function logout(){
   if(ONLINE){ try{ api("logout").catch(() => {}); }catch(e){} }
   loadFor(800, 1300, () => {
     sessionStorage.removeItem("nb_admin"); sessionStorage.removeItem("nb_token"); sessionStorage.removeItem("nb_role"); sessionStorage.removeItem("nb_username"); sessionStorage.removeItem("nb_adm_space"); sessionStorage.removeItem("nb_access_token"); accessUnlocked = false; document.body.classList.remove("adm-theme","adm-assistant-space"); curTab = "dash";
-    (ONLINE ? pullPublic() : Promise.resolve()).catch(() => {}).then(() => go("home"));
+    (ONLINE ? pullPublic() : Promise.resolve()).catch(() => {}).then(() => { resetHomeLogin(); go("home"); });
   }, "Déconnexion…");
 }
 function accessDateValue(timestamp){
@@ -1665,7 +1703,7 @@ function go(v){
   views.forEach(x => $("v-"+x).classList.toggle("hidden", x !== v));
   if(v === "client"){ renderPublicReviews(); clientTab("avis"); refreshPublic(); refreshMine(); }
   if(v === "adminLogin") prepLogin();
-  if(v === "admin"){ if(LOCKED.includes(curTab) && !passLock) curTab = "dash"; passLock = false; const g=$("adminGreeting"); if(g) g.textContent=isADM()?"Bonjour, Administrateur":"Bonjour Leroy Théo"; showTab(curTab); }
+  if(v === "admin"){ if(LOCKED.includes(curTab) && !passLock) curTab = "dash"; passLock = false; const g=$("adminGreeting"); if(g) g.textContent=isADM()?(String(sessionStorage.getItem("nb_username")||"").toLowerCase()==="leroy"?"Bonjour, Leroy":"Bonjour, Administrateur"):"Bonjour Leroy Théo"; showTab(curTab); }
   if(v === "clients") renderClients();
   renderTop();
   window.scrollTo(0,0);
@@ -2868,7 +2906,7 @@ tickClock(); setInterval(tickClock, 1000);
   if(isADM()) {
     document.body.classList.add("adm-theme");
     document.body.classList.toggle("adm-assistant-space", sessionStorage.getItem("nb_adm_space")==="assistant");
-    if(!sessionStorage.getItem("nb_adm_space")) $("admSpaceChoice").classList.remove("hidden");
+    if(!sessionStorage.getItem("nb_adm_space")) { curTab = "dash"; go("admin"); $("admSpaceChoice").classList.remove("hidden"); }
     else { curTab = sessionStorage.getItem("nb_adm_space")==="assistant" ? "requests" : "dash"; go("admin"); }
   } else {
     document.body.classList.remove("adm-theme","adm-assistant-space");
@@ -3285,6 +3323,112 @@ footer{color:#71808b!important}
  .mode-login{padding:20px 16px 18px!important}
 }
 @media(max-width:360px){.mode-main{padding:17px 9px!important}.mode-login{padding:17px 12px!important}.mode-brand h2{font-size:21px!important}}
+</style>
+
+
+<style id="nainbus-interface-refresh-2026">
+:root{
+ --bg:#f3f6f8;--card:#fff;--border:#dce4e9;--text:#263746;--muted:#71808b;
+ --accent:#286b86;--accent2:#347f99;--accent-dark:#1e5269;--accent-soft:#eaf3f6;
+ --soft:#f6f8fa;--ok:#23866c;--danger:#c94c58;--gold:#bd8a2c;--r:12px;
+ --grad:linear-gradient(135deg,#347f99,#245e7b);--sh:0 8px 26px rgba(34,58,74,.07);--sh-s:0 2px 8px rgba(34,58,74,.06)
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased}
+h2,h3,.brand,.tile b,.total{font-family:Inter,system-ui,sans-serif;letter-spacing:-.025em}
+header.top{min-height:64px;padding:8px clamp(12px,2.4vw,30px);gap:14px;background:rgba(255,255,255,.96);border-bottom:1px solid var(--border);box-shadow:0 3px 14px rgba(30,55,70,.05);backdrop-filter:blur(12px)}
+.brand{font-size:19px;font-weight:800;color:#263746}.brand i{background:none;color:var(--accent);-webkit-text-fill-color:var(--accent)}
+#topNav{gap:5px}#topNav button{border:0;border-radius:9px;padding:9px 13px;color:#627380;font-weight:650}#topNav button:hover{background:var(--accent-soft);color:var(--accent-dark)}#topNav button.active{background:var(--accent);color:white;box-shadow:0 3px 9px rgba(40,107,134,.2)}
+#clock,.syncdot{border-radius:8px;background:#f0f4f6;color:#4c6574;font-size:12px;font-weight:650}
+.wrap{max-width:1220px;padding:28px 22px 56px}
+.card,.tile{background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:var(--sh);padding:24px}
+.hero{border:1px solid var(--border);border-radius:18px;box-shadow:var(--sh);padding:48px 24px;background:#fff}.hero::before,.hero::after{opacity:.35}
+button,.btn{border:1px solid var(--border);border-radius:9px;padding:10px 16px;font-weight:650;box-shadow:none;transition:background .16s,border-color .16s,transform .16s}
+button:hover,.btn:hover{transform:translateY(-1px);border-color:#a9c1cd;box-shadow:0 4px 12px rgba(30,65,82,.08)}
+button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 3px 9px rgba(40,107,134,.18)}button.primary:hover,.btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark);filter:none;box-shadow:0 5px 13px rgba(40,107,134,.22)}
+input,textarea,select{border:1px solid #d5dfe5;border-radius:9px;background:#fff;color:var(--text);padding:11px 13px}input:focus,textarea:focus,select:focus{border-color:#5b9ab2;box-shadow:0 0 0 3px rgba(52,127,153,.13)}
+label{color:#526572;font-weight:650}.item{border:1px solid var(--border);border-radius:11px;background:#fbfcfd}.avatar{border-radius:12px;background:var(--accent);box-shadow:none}.welcome{background:linear-gradient(120deg,#285f7b,#347f99);border-radius:16px;box-shadow:0 8px 20px rgba(40,107,134,.16)}.tile{padding:18px 20px}.tile::before{background:var(--accent)}
+.tabs button{border:1px solid var(--border);border-radius:9px}.tabs button.active{background:var(--accent);border-color:var(--accent);box-shadow:none}
+.mode-shell{max-width:1120px;min-height:590px;margin:12px auto 28px;border:1px solid #d8e2e8;border-radius:18px;background:#fff;box-shadow:0 14px 40px rgba(31,59,76,.09);overflow:hidden}
+.mode-sidebar{width:205px;flex:0 0 205px;padding:18px 13px;gap:12px;background:#f0f5f7;border-right:1px solid #dce5e9}
+.mode-sidebar .entry-mode{min-height:112px;border:1px solid #d5e1e7;border-radius:12px;background:#fff;color:#344d5c;font-size:14px;box-shadow:0 2px 7px rgba(31,59,76,.035);transition:.18s}
+.mode-sidebar .entry-mode.active,.mode-sidebar .entry-mode:hover{background:#e5f0f4;border-color:#78a9bb;color:#1f5b75;box-shadow:0 4px 12px rgba(31,93,119,.08)}
+.mode-sidebar .entry-mode:focus-visible,button:focus-visible,.btn:focus-visible{outline:3px solid rgba(52,127,153,.3);outline-offset:2px}
+.mode-main{padding:clamp(28px,5vw,62px);background:#fff;justify-content:center}
+.mode-brand{max-width:620px;margin:0 auto 28px;border-bottom:1px solid #e4eaee;padding-bottom:20px;gap:16px}
+.mode-brand .logo-big{width:62px;height:62px;border-radius:12px;border:1px solid #e1e8ec;background:#fff;padding:5px}
+.mode-brand h2{font-size:30px;color:#263d4d;font-weight:800}.mode-brand p{font-size:14px;color:#75838d;margin-top:3px}
+.mode-login{max-width:620px;padding:30px 32px 25px;border:1px solid #dce5e9;border-top:3px solid var(--accent);border-radius:13px;background:#fbfcfd;box-shadow:0 5px 18px rgba(31,59,76,.045)}
+.login-heading h3{font-size:23px;color:#293f4e;font-weight:800;margin:10px 0 7px}.login-heading p{font-size:14px;color:#7a8992}
+.login-eyebrow{display:inline-block;padding:5px 9px;border-radius:6px;background:#eaf3f6;color:#286b86;font-size:10px;font-weight:800;letter-spacing:.07em}
+.mode-login label{font-size:12px;color:#506572;margin:17px 0 7px}.mode-login input{height:48px;border:1px solid #d2dde3;border-radius:8px;background:#fff;font-size:15px;margin-bottom:3px}
+.mode-submit{width:100%;height:48px;margin:24px 0 7px;border-radius:8px!important;background:#286b86!important;border:1px solid #286b86!important;color:#fff!important;font-size:14px;font-weight:750;box-shadow:0 4px 10px rgba(40,107,134,.15)!important}
+.mode-submit:hover{background:#1e5269!important}.mode-hint,.mode-login .entry-note{font-size:12px;color:#788791}.mode-hint{text-align:center}.mode-login .entry-note{text-align:center;border-top:1px solid #e0e7eb;padding-top:14px;margin-top:17px}
+#admSpaceChoice .modal{width:min(92vw,540px);padding:30px;border:1px solid var(--border);border-radius:16px}.modal{border-radius:14px}
+#v-adminLogin .card{border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:14px}
+footer{padding:12px 0;color:#84919a}
+@media(max-width:760px){
+ header.top{position:sticky;min-height:56px;padding:7px 10px;gap:7px;flex-wrap:wrap}#topNav{order:3;flex:1 0 100%;padding:2px 0 4px}#topNav button{padding:8px 10px;font-size:12px}#topActions{gap:5px}.brand{font-size:16px}#clock{font-size:11px;padding:6px 8px}
+ .wrap{padding:15px 11px 34px}.card,.tile{padding:17px}.pagehead h2{font-size:22px}.welcome{padding:23px 20px}.welcome h2{font-size:23px}
+ .mode-shell{min-height:0;flex-direction:column;margin:0 auto 20px;border-radius:14px}.mode-sidebar{width:auto;flex:0 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px;border:0;border-bottom:1px solid #dce5e9}.mode-sidebar .entry-mode{min-height:78px;padding:7px 4px;font-size:11px;gap:5px}.mode-sidebar .entry-icon{font-size:23px}.mode-main{padding:23px 13px 25px}.mode-brand{margin-bottom:18px;padding-bottom:15px}.mode-brand .logo-big{width:52px;height:52px}.mode-brand h2{font-size:24px}.mode-login{padding:21px 17px 18px}.login-heading h3{font-size:20px}
+ .row,.row3,.grid2{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tile b{font-size:22px}
+}
+@media(max-width:380px){.mode-sidebar .entry-mode{font-size:10px}.mode-main{padding:17px 9px}.mode-login{padding:18px 13px}.stats{grid-template-columns:1fr}}
+@media(min-width:761px) and (max-width:1050px){.mode-shell{min-height:540px}.mode-sidebar{width:175px;flex-basis:175px}.mode-main{padding:35px 28px}}
+</style>
+
+
+<style id="nainbus-home-redesign-v3">
+:root{--nb-ink:#263d4d;--nb-muted:#71818c;--nb-blue:#286b86;--nb-blue-dark:#1e5269;--nb-copper:#b8734b;--nb-line:#dce5e9}
+body:has(#v-home:not(.hidden)){background:#eef2f4}
+body:has(#v-home:not(.hidden)) header.top{display:none!important}
+body:has(#v-home:not(.hidden)) .wrap{width:min(100% - 32px,1040px);max-width:1040px;padding:clamp(28px,6vh,64px) 0 34px;margin:0 auto}
+.home-screen{display:block;min-height:calc(100vh - 60px);padding:clamp(24px,5vw,54px);border:1px solid #dce5e9;border-radius:20px;background:#fff;box-shadow:0 12px 38px rgba(31,59,76,.08)}
+.home-brand{display:flex;align-items:center;justify-content:center;gap:22px;text-align:left;margin:0 auto 34px;padding-bottom:28px;border-bottom:1px solid #e8eef1}
+.home-brand .logo-big{display:block!important;width:clamp(104px,15vw,150px);height:clamp(104px,15vw,150px);object-fit:contain;padding:7px;border-radius:20px;background:#fff;border:1px solid #e2e9ed;filter:drop-shadow(0 6px 12px rgba(31,59,76,.10))}
+.home-brand-copy h1{font-size:clamp(36px,5.5vw,56px);line-height:1.05;font-weight:850;letter-spacing:-.045em;color:#263d4d;margin:0}
+.home-brand-copy p{font-size:clamp(14px,2vw,17px);color:#71818c;margin:10px 0 0}
+.mode-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;max-width:820px;margin:0 auto}
+.mode-card{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;padding:22px 14px;border:1px solid #dce5e9;border-radius:16px;background:#f8fafb;color:#294657;box-shadow:0 4px 12px rgba(31,59,76,.045);transition:transform .18s,border-color .18s,background .18s,box-shadow .18s}
+.mode-card:hover,.mode-card.selected{transform:translateY(-3px);border-color:#78a9bb;background:#edf5f7;box-shadow:0 10px 22px rgba(31,93,119,.10)}
+.mode-card-icon{width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:#e6f0f3;color:#286b86;font-size:30px;font-weight:700}
+.mode-card strong{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.mode-card small{font-size:13px;font-weight:500;color:#71818c}
+.mode-card-client .mode-card-icon{background:#edf3ee;color:#4f806b}
+.mode-card .free-label{padding:4px 12px;border-radius:999px;background:#e3f2e9;color:#347653;font-size:12px;font-weight:800;letter-spacing:.04em}
+.mode-login{display:block;max-width:570px;margin:28px auto 0;padding:25px 28px 20px;border:1px solid #dce5e9;border-top:4px solid var(--nb-blue);border-radius:15px;background:#fbfcfd;box-shadow:0 7px 22px rgba(31,59,76,.055)}
+.mode-login.hidden{display:none!important}
+.login-heading h3{margin:9px 0 5px;font-size:23px;color:#293f4e;font-weight:800}
+.login-heading p{margin:0 0 16px;color:#71818c;font-size:14px}
+.mode-login label{display:block;margin:13px 0 7px;font-size:13px;color:#526572}
+.mode-login input{width:100%;height:49px;margin:0;border:1px solid #d2dde3;border-radius:9px;background:#fff;font-size:15px}
+.mode-submit{width:100%;height:49px;margin:20px 0 0;border-radius:9px!important;background:#286b86!important;border-color:#286b86!important;color:#fff!important}
+.login-back{display:block;margin:12px auto 0;padding:7px 12px;border:0;background:transparent;color:#607784;box-shadow:none;font-size:13px}
+.login-back:hover{background:#edf3f5;color:#1e5269;box-shadow:none;transform:none}
+.mode-hint{text-align:center;margin:10px 0 0;color:#7a8992;font-size:12px}
+.home-help{text-align:center;margin:28px 0 0;color:#82909a;font-size:13px}
+#admSpaceChoice{z-index:1000}
+#admSpaceChoice .modal{max-width:520px}
+#admSpaceChoice .actions button{min-height:58px}
+@media(max-width:680px){
+ body:has(#v-home:not(.hidden)) .wrap{width:calc(100% - 20px);padding:10px 0 20px}
+ .home-screen{min-height:calc(100vh - 20px);padding:24px 14px 22px;border-radius:15px}
+ .home-brand{gap:13px;margin-bottom:23px;padding-bottom:20px}
+ .home-brand .logo-big{width:84px;height:84px;border-radius:14px}
+ .home-brand-copy h1{font-size:clamp(27px,7vw,37px)}
+ .home-brand-copy p{font-size:12px;margin-top:6px}
+ .mode-cards{gap:8px}
+ .mode-card{min-height:140px;padding:13px 5px;gap:8px;border-radius:12px}
+ .mode-card-icon{width:43px;height:43px;border-radius:12px;font-size:23px}
+ .mode-card strong{font-size:clamp(13px,3.8vw,17px)}
+ .mode-card small{font-size:10px;text-align:center}
+ .mode-card .free-label{font-size:10px;padding:3px 9px}
+ .mode-login{margin-top:20px;padding:20px 16px 16px}
+ .login-heading h3{font-size:20px}
+ .home-help{margin-top:20px;font-size:12px}
+}
+@media(max-width:360px){.home-brand .logo-big{width:70px;height:70px}.mode-cards{gap:6px}.mode-card{min-height:128px}.mode-card strong{font-size:12px}}
 </style>
 
 </body>
