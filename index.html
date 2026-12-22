@@ -762,7 +762,7 @@ body.display-green button.primary,body.display-modern button.primary,body button
             <button class="primary" onclick="shareCurrentClient()">🖨 Imprimer le ticket</button>
             <button onclick="shareCurrentPro()">🖨 Imprimer le ticket pro</button>
           </div>
-          <p class="sub" style="margin-top:10px">Les deux boutons enregistrent le ticket dans l’historique puis ouvrent le partage du document correspondant. Le ticket pro reste un document interne.</p>
+          <p class="sub" style="margin-top:10px">Chaque bouton enregistre d’abord le ticket dans l’historique, puis télécharge directement le document correspondant au format PDF. Le ticket pro reste un document interne.</p>
           <div class="actions" style="margin-top:10px"><button class="small" onclick="resetTicket()">Vider le formulaire</button></div>
         </div>
         <div class="card"><h3 style="margin-bottom:14px">Aperçu du ticket client</h3><canvas id="ticketCanvas"></canvas></div>
@@ -2650,18 +2650,26 @@ async function downloadCurrentProPdf(){
   catch(e){ toast("Impossible de créer le PDF Pro"); }
 }
 async function shareCurrentClient(){
+  // Enregistrer d'abord dans le site, puis télécharger le ticket client en PDF.
   const ok = await saveTicket();
   if(!ok) return;
   const d = currentSavedDraft && currentSavedDraft.ticket;
   if(!d){ toast("Le ticket n’a pas pu être retrouvé dans l’historique."); return; }
-  await shareTicket(d);
+  try{
+    await withLoader("Préparation du ticket client PDF…", 250, 900, () => pdfFor(d, null));
+    toast("Ticket enregistré et PDF téléchargé ✔");
+  }catch(e){ toast("Le ticket est enregistré, mais le PDF client n’a pas pu être créé."); }
 }
 async function shareCurrentPro(){
+  // Même enregistrement du ticket, puis téléchargement du document pro en PDF.
   const ok = await saveTicket();
   if(!ok) return;
   const d = currentSavedDraft && currentSavedDraft.ticket;
   if(!d){ toast("Le ticket n’a pas pu être retrouvé dans l’historique."); return; }
-  await shareTicketPro(d);
+  try{
+    await withLoader("Préparation du Ticket Pro PDF…", 250, 900, () => pdfForPro(d, null));
+    toast("Ticket enregistré et PDF Pro téléchargé ✔");
+  }catch(e){ toast("Le ticket est enregistré, mais le PDF Pro n’a pas pu être créé."); }
 }
 async function shareTicketPro(d){
   try{
