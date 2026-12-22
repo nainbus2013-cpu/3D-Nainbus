@@ -548,14 +548,14 @@ body.display-green button.primary,body.display-modern button.primary,body button
 #tk-create{display:grid!important;grid-template-columns:minmax(320px,.9fr) minmax(390px,1.1fr)!important;align-items:start!important;gap:22px!important}
 #tk-create>.card:first-child{grid-column:2!important;grid-row:1!important}
 #tk-create>.card:nth-child(2){grid-column:1!important;grid-row:1!important;position:sticky;top:18px}
-#tk-create>.card:nth-child(3){grid-column:1/-1!important;grid-row:2!important}
+#tk-create>.ticket-previews{grid-column:1!important;grid-row:1!important;position:sticky;top:18px;display:flex;flex-direction:column;gap:18px!important} .ticket-pro-preview{border-top:1px dashed #d9d0e8;padding-top:20px;display:flex;flex-direction:column;gap:12px!important}.ticket-pro-heading h3{margin:0 0 6px!important;font-size:20px!important;font-weight:850!important}
 #tk-create>.card:first-child h3{font-size:23px!important;font-weight:850!important}
 #tk-create>.card:nth-child(2) h3{font-size:21px!important}
 #ticketCanvas,#ticketProCanvas{display:block;width:100%;max-width:380px!important;height:auto!important;margin:0 auto;border:1px solid #e9e3f4!important;border-radius:20px!important;background:white;box-shadow:0 16px 38px rgba(41,29,76,.12)!important}
 #ticketActions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:12px!important;margin-top:18px!important}#ticketActions button{min-height:54px!important;white-space:normal!important}
 #tk-create .total{background:linear-gradient(135deg,#f3efff,#fbf2ff)!important;border:1px solid #e7dcff!important;border-radius:18px!important;padding:17px 19px!important;color:#39265f!important}
 #tk-create .row{gap:14px!important}#ticketManualClient{background:#faf8ff;border:1px solid #e9e1f6;border-radius:17px;padding:14px!important}
-@media(max-width:850px){#tk-create{grid-template-columns:1fr!important}#tk-create>.card:first-child,#tk-create>.card:nth-child(2),#tk-create>.card:nth-child(3){grid-column:1!important;grid-row:auto!important;position:static!important}#tk-create>.card:nth-child(2){order:0}#tk-create>.card:first-child{order:1}#tk-create>.card:nth-child(3){order:2}}
+@media(max-width:850px){#tk-create{grid-template-columns:1fr!important}#tk-create>.card:first-child,#tk-create>.card:nth-child(2){grid-column:1!important;grid-row:auto!important;position:static!important}#tk-create>.card:nth-child(2){order:0}#tk-create>.card:first-child{order:1}}
 @media(max-width:640px){.card,.tile{padding:18px!important;border-radius:20px!important}#ticketActions{grid-template-columns:1fr!important}.wrap{padding:18px 10px 40px!important}}
 </style>
 
@@ -765,13 +765,15 @@ body.display-green button.primary,body.display-modern button.primary,body button
           <p class="sub" style="margin-top:10px">Chaque bouton enregistre d’abord le ticket dans l’historique, puis télécharge directement le document correspondant au format PDF. Le ticket pro reste un document interne.</p>
           <div class="actions" style="margin-top:10px"><button class="small" onclick="resetTicket()">Vider le formulaire</button></div>
         </div>
-        <div class="card"><h3 style="margin-bottom:14px">Aperçu du ticket client</h3><canvas id="ticketCanvas"></canvas></div>
-        <div class="card" style="grid-column:1/-1">
-          <h3>🛠️ Ticket Pro — privé</h3>
-          <p class="sub">Le Ticket Pro se remplit automatiquement avec les informations du ticket client ci-dessus. Aucune saisie supplémentaire n’est nécessaire.</p>
-          <div class="row" style="margin-top:18px;align-items:start">
-            <div><h3 style="margin-bottom:8px">Aperçu du Ticket Pro</h3><p class="sub">Document interne, distinct du ticket client.</p></div>
-            <div><canvas id="ticketProCanvas"></canvas></div>
+        <div class="card ticket-previews">
+          <h3 style="margin-bottom:14px">Aperçu du ticket client</h3>
+          <canvas id="ticketCanvas"></canvas>
+          <div class="ticket-pro-preview">
+            <div class="ticket-pro-heading">
+              <h3>🛠️ Ticket Pro — privé</h3>
+              <p class="sub">Document interne, généré automatiquement à partir du ticket client.</p>
+            </div>
+            <canvas id="ticketProCanvas"></canvas>
           </div>
         </div>
       </div>
@@ -2698,7 +2700,7 @@ function drawTicket(cv, d){
         + (d.client ? 32 : 0) + 30 + 32
         + (d.items.length ? d.items.length * rowH + colorCount * 26 : rowH)
         + 30 + (d.discount > 0 ? 72 : 0) + 60 + (d.pay ? 32 : 0)
-        + (d.note ? 32 : 0) + 14 + 32 + 28 + 35;
+        + (d.note ? 32 : 0) + 14 + 32 + 28 + 125; // marge supplémentaire pour le bloc de remerciement et le contact
   const H = Math.max(Math.round(W * 150 / 58), Math.ceil(contentH + 150));
   const extraGap = Math.max(0, (H - contentH) / 4);
   cv.width = W*S; cv.height = H*S;
