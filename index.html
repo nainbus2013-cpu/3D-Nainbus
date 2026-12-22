@@ -2699,7 +2699,7 @@ function drawTicket(cv, d){
         + (d.items.length ? d.items.length * rowH + colorCount * 26 : rowH)
         + 30 + (d.discount > 0 ? 72 : 0) + 60 + (d.pay ? 32 : 0)
         + (d.note ? 32 : 0) + 14 + 32 + 28 + 35;
-  const H = Math.max(Math.round(W * 150 / 58), Math.ceil(contentH));
+  const H = Math.max(Math.round(W * 150 / 58), Math.ceil(contentH + 150));
   const extraGap = Math.max(0, (H - contentH) / 4);
   cv.width = W*S; cv.height = H*S;
   const x = cv.getContext("2d"); x.scale(S,S);
@@ -2768,6 +2768,10 @@ function drawTicket(cv, d){
   x.font = "700 15px Inter, Arial, sans-serif";
   x.fillText("À bientôt chez " + SITE_NAME, W/2, y); y += 24;
   x.font = "500 12px Inter, Arial, sans-serif";
+  x.fillText(SITE_URL, W/2, y); y += 26;
+  x.font = "700 14px Inter, Arial, sans-serif"; x.fillStyle="#333";
+  x.fillText("En cas de problème, contactez le site :", W/2, y); y += 22;
+  x.font = "500 13px Inter, Arial, sans-serif";
   x.fillText(SITE_URL, W/2, y);
 }
 
@@ -2786,7 +2790,7 @@ function drawTicketPro(cv, d){
     + (d.client ? 32 : 0) + 30 + 32 + Math.max(1,itemLines)*30
     + 30 + (d.discount > 0 ? 72 : 0) + 60 + (d.pay ? 32 : 0)
     + (noteLines ? 22 + noteLines*22 : 0) + 20 + 32 + 28 + 35;
-  const H = Math.max(Math.round(W * 150 / 58), Math.ceil(contentH));
+  const H = Math.max(Math.round(W * 150 / 58), Math.ceil(contentH + 180));
   cv.width = W*S; cv.height = H*S;
   const x = cv.getContext('2d'); x.scale(S,S);
   x.fillStyle = '#fff'; x.fillRect(0,0,W,H);
